@@ -10,6 +10,7 @@ import ssl
 
 import requests
 from requests.adapters import HTTPAdapter
+from requests.certs import where as ca_bundle_path
 
 try:  # Workaround for broken Debian/Ubuntu packages? (See issue #331)
     from requests.packages.urllib3.poolmanager import PoolManager
@@ -393,7 +394,11 @@ class TLSAdapter(HTTPAdapter):
     """
 
     def init_poolmanager(self, connections, maxsize, block=False):
-        context = ssl.create_default_context()
+        # Trust the same CA bundle as requests does everywhere else. A plain
+        # default context uses the system's OpenSSL CA path, which python.org
+        # builds of Python on macOS leave empty, so every download failed with
+        # "unable to get local issuer certificate".
+        context = ssl.create_default_context(cafile=ca_bundle_path())
         context.minimum_version = ssl.TLSVersion.TLSv1_2
         self.poolmanager = PoolManager(num_pools=connections,
                                        maxsize=maxsize,
