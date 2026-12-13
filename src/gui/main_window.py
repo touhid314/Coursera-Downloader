@@ -102,12 +102,13 @@ class DownloadWorker(QObject):
         except SystemExit:
             # argparse exits like this when it rejects the download options.
             self.failed.emit("other", "The download options were not accepted.")
+        # SSLError is a kind of ConnectionError, so it must be checked first.
+        except requests.exceptions.SSLError as exc:
+            self.failed.emit("ssl", str(exc))
         except requests.exceptions.ConnectionError as exc:
             self.failed.emit("connection", str(exc))
         except requests.exceptions.HTTPError as exc:
             self.failed.emit("http", str(exc))
-        except requests.exceptions.SSLError as exc:
-            self.failed.emit("ssl", str(exc))
         except Exception as exc:
             self.failed.emit("other", str(exc))
         except BaseException as exc:

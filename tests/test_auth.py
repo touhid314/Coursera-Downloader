@@ -1,5 +1,6 @@
 import base64
 import os
+import ssl
 import tempfile
 from http.cookies import SimpleCookie
 from types import SimpleNamespace
@@ -102,3 +103,21 @@ class AuthenticationTests(TestCase):
             general.AUTH_SERVICE,
             general.EMBEDDED_AUTH_ACCOUNT,
         )
+
+
+class TLSAdapterTests(TestCase):
+    def test_download_session_trusts_the_requests_ca_bundle(self):
+        # Regression test: the download session must verify certificates
+        # against the CA bundle, not the (possibly empty) system store.
+        from requests.certs import where
+        from src.core.cookies import TLSAdapter
+
+        adapter = TLSAdapter()
+        with mock.patch("src.core.cookies.PoolManager") as pool_manager:
+            adapter.init_poolmanager(1, 1)
+        context = pool_manager.call_args.kwargs["ssl_context"]
+
+        self.assertTrue(context.get_ca_certs(), "no CA certificates were loaded")
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertEqual(context.minimum_version, ssl.TLSVersion.TLSv1_2)
+        self.assertTrue(where().endswith("cacert.pem"))
